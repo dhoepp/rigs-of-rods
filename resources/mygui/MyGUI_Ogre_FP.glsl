@@ -1,7 +1,4 @@
-#version 130
-
-precision highp int;
-precision highp float;
+#version 150
 
 uniform sampler2D sampleTexture;
 

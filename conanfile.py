@@ -19,10 +19,19 @@ class RoR(ConanFile):
         self.requires("discord-rpc/3.4.0@anotherfoxguy/stable")
         self.requires("libcurl/8.2.1")
         self.requires("fmt/12.2.0")
-        self.requires("mygui/3.4.3@anotherfoxguy/stable")
+        # anotherfoxguy's 3.4.1 recipe still patches CMake/Utils/PrecompiledHeader.cmake,
+        # a file that no longer exists as of MyGUI 3.4.1 (recipe was written for 3.4.0's
+        # layout). See cmake/conan-recipes/mygui-fix.
+        self.requires("mygui/3.4.1@rigsofrods/custom", force=True)
         self.requires("ogre3d-caelum/2025.10@anotherfoxguy/stable")
         self.requires("ogre3d-pagedgeometry/2025.10@anotherfoxguy/stable")
-        self.requires("ogre3d/14.5.2@anotherfoxguy/stable", force=True)
+        if self.settings.os == "Macos":
+            # anotherfoxguy's package only builds the Windows-only D3D9/D3D11
+            # rendersystems and assumes the Xcode generator for framework
+            # bundling, both broken on macOS. See cmake/conan-recipes/ogre3d-macos.
+            self.requires("ogre3d/14.5.2@rigsofrods/macos", force=True)
+        else:
+            self.requires("ogre3d/14.5.2@anotherfoxguy/stable", force=True)
         self.requires("ois/1.4.1@rigsofrods/custom")
         self.requires("openal-soft/1.24.3")
         self.requires("openssl/3.6.3", force=True)

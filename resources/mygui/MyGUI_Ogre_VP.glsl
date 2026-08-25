@@ -1,7 +1,4 @@
-#version 130
-
-precision highp int;
-precision highp float;
+#version 150
 
 in vec4 position;
 in vec4 uv0;

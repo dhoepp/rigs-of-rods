@@ -406,6 +406,10 @@ target_include_directories(${BINNAME} PRIVATE
 
 if (WIN32)
     set(OS_LIBS "Ws2_32")
+elseif (APPLE)
+    # No X11 (Cocoa windowing via SDL/OGRE instead); dlopen/dlsym and shm_open
+    # are part of libSystem on macOS, no separate dl/rt libraries exist.
+    set(OS_LIBS "")
 else ()
     #  include_directories(${GTK_INCLUDE_DIRS})
     set(OS_LIBS "X11 -l${CMAKE_DL_LIBS} -lrt")
@@ -487,6 +491,20 @@ if (NOT WIN32)
     set(CFG_COMMENT_RENDERSYSTEM_D3D11 "# ")
 endif ()
 
+if (APPLE)
+    # Cg plugin is disabled in this project's macOS OGRE build - NVIDIA never
+    # shipped Cg Toolkit for Apple Silicon (or arm64 macOS at all).
+    set(CFG_COMMENT_CG "# ")
+endif ()
+
+if (APPLE)
+    # RoR's plugins live in the OGRE conan package's lib/OGRE (not the flat
+    # lib/ dir used for OgreMain etc, found instead via RPATH). Unlike Linux,
+    # nothing copies these into the install tree, so point at them directly -
+    # fine for local dev, though a portable release would want to bundle them.
+    set(OGRE_PLUGIN_DIR "${ogre3d_PACKAGE_FOLDER_RELEASE}/lib/OGRE")
+endif ()
+
 if (DEFINED OGRE_PLUGIN_DIR AND NOT WIN32)
     set(PLUGINS_FOLDER "${OGRE_PLUGIN_DIR}")
 else ()
@@ -528,6 +546,15 @@ if (WIN32)
             file(INSTALL \${files} DESTINATION \${CMAKE_INSTALL_PREFIX})" COMPONENT "Base_Game")
     install(CODE "file(GLOB files ${RUNTIME_OUTPUT_DIRECTORY}/*.exe)
             file(INSTALL \${files} DESTINATION \${CMAKE_INSTALL_PREFIX})" COMPONENT "Base_Game")
+elseif (APPLE)
+    # PLUGINS_FOLDER is already the absolute OGRE_PLUGIN_DIR set above, so
+    # unlike Linux there's nothing to copy - the installed binary finds its
+    # plugins there directly, and its core libs via the RPATHs baked in by
+    # CMAKE_INSTALL_RPATH_USE_LINK_PATH (see root CMakeLists.txt). Fine for
+    # local dev; not yet a portable release (see macOS release automation
+    # tracking issue).
+    configure_file(plugins.cfg.in ${CMAKE_CURRENT_BINARY_DIR}/plugins-install.cfg)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/plugins-install.cfg DESTINATION . RENAME plugins.cfg)
 else ()
     set(PLUGINS_FOLDER "lib")
     configure_file(plugins.cfg.in ${CMAKE_CURRENT_BINARY_DIR}/plugins-install.cfg)

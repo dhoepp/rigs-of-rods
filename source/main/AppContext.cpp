@@ -21,6 +21,7 @@
 
 #include "AppContext.h"
 
+#include <algorithm>
 #include <SDL2/SDL.h>
 
 #include "AdvancedScreen.h"
@@ -304,8 +305,18 @@ void AppContext::createRoot() // override of OgreBites::ApplicationContext
             const auto render_systems = App::GetAppContext()->GetOgreRoot()->getAvailableRenderers();
             if (!render_systems.empty())
             {
-                LOG(fmt::format("[RoR|Startup|Rendering] Auto-selected renderer plugin '{}'", render_systems.front()->getName()));
-                mRoot->setRenderSystem(render_systems.front());
+                // Prefer GL3+ (or newer) over legacy GL when both are registered - picking
+                // the first-registered plugin blindly landed us on legacy GL by default,
+                // which macOS's strict Core Profile compiler can't run RoR's GLSL 150+
+                // shaders under (other platforms' drivers are lenient enough to mask this).
+                auto best = std::find_if(render_systems.begin(), render_systems.end(),
+                    [](Ogre::RenderSystem* rs) { return rs->getName().find("3+") != Ogre::String::npos; });
+                if (best == render_systems.end())
+                {
+                    best = render_systems.begin();
+                }
+                LOG(fmt::format("[RoR|Startup|Rendering] Auto-selected renderer plugin '{}'", (*best)->getName()));
+                mRoot->setRenderSystem(*best);
             }
             else
             {
