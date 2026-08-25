@@ -337,6 +337,19 @@ void GUIManager::NewImGuiFrame(float dt)
     ev.timeSinceLastFrame = dt;
     Ogre::ImGuiOverlay::NewFrame(ev);
 
+    // ImGuiOverlay::NewFrame() sets DisplaySize from the viewport's pixel size, but
+    // ImGui expects it in logical/point units (with DisplayFramebufferScale carrying
+    // the pixel density) - on a Retina display that mismatch renders every widget at
+    // half its intended physical size. getViewPointToPixelScale() is 1.0 on platforms
+    // without HiDPI scaling, so this is a no-op everywhere except Retina Macs.
+    const float pixel_scale = App::GetAppContext()->GetRenderWindow()->getViewPointToPixelScale();
+    if (pixel_scale > 1.0f)
+    {
+        io.DisplaySize.x /= pixel_scale;
+        io.DisplaySize.y /= pixel_scale;
+        io.DisplayFramebufferScale = ImVec2(pixel_scale, pixel_scale);
+    }
+
     // Reset state
     m_gui_kb_capture_queued = false;
 }

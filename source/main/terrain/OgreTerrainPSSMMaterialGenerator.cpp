@@ -37,7 +37,6 @@ THE SOFTWARE.
 #include <OgreHardwarePixelBuffer.h>
 #include <OgreShadowCameraSetupPSSM.h>
 #include <OgreHighLevelGpuProgram.h>
-
 namespace Ogre {
 //---------------------------------------------------------------------
 TerrainPSSMMaterialGenerator::TerrainPSSMMaterialGenerator()
@@ -1663,6 +1662,267 @@ TerrainPSSMMaterialGenerator::ShaderHelperGLSL::createFragmentProgram(
     }
 
     return ret;
+}
+
+//---------------------------------------------------------------------
+void TerrainPSSMMaterialGenerator::ShaderHelperGLSL::generateVpHeader(
+    const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, Ogre::StringStream& outStream)
+{
+    bool compression = terrain->_getUseVertexCompression() && tt != RENDER_COMPOSITE_MAP;
+
+    outStream << "#version 150\n\n";
+
+    // Attribute names bind by OGRE's standard GLSL convention: "position" -> POSITION,
+    // "uv0" -> TEXCOORD0, "uv1" -> TEXCOORD1, matching the Cg version's POSITION/
+    // TEXCOORD0/TEXCOORD1 semantics exactly (posIndex/height/delta for compressed
+    // vertices, pos/uv/delta otherwise).
+    if (compression)
+    {
+        outStream <<
+            "in vec2 position;\n"  // posIndex
+            "in float uv0;\n";     // height
+    }
+    else
+    {
+        outStream <<
+            "in vec4 position;\n"  // pos
+            "in vec2 uv0;\n";      // uv
+    }
+    if (tt != RENDER_COMPOSITE_MAP)
+        outStream << "in vec2 uv1;\n"; // delta: lodDelta, lodThreshold
+
+    outStream <<
+        "uniform mat4 worldMatrix;\n"
+        "uniform mat4 viewProjMatrix;\n"
+        "uniform vec2 lodMorph;\n"; // morph amount, morph LOD target
+
+    if (compression)
+    {
+        outStream <<
+            "uniform mat4 posIndexToObjectSpace;\n"
+            "uniform float baseUVScale;\n";
+    }
+
+    uint maxLayers = prof->getMaxLayers(terrain);
+    uint numLayers = std::min(maxLayers, static_cast<uint>(terrain->getLayerCount()));
+    uint numUVMultipliers = (numLayers / 4);
+    if (numLayers % 4)
+        ++numUVMultipliers;
+    for (uint i = 0; i < numUVMultipliers; ++i)
+        outStream << "uniform vec4 uvMul_" << i << ";\n";
+
+    outStream <<
+        "out vec4 oPosObj;\n"
+        "out vec4 oUVMisc;\n"; // xy = uv, z = camDepth (unused, kept for parity)
+
+    uint numUVSets = numLayers / 2;
+    if (numLayers % 2)
+        ++numUVSets;
+    if (tt != LOW_LOD)
+    {
+        for (uint i = 0; i < numUVSets; ++i)
+            outStream << "out vec4 oUV" << i << ";\n";
+    }
+
+    outStream << "\nvoid main()\n{\n";
+
+    if (compression)
+    {
+        outStream <<
+            "	vec2 posIndex = position;\n"
+            "	float height = uv0;\n"
+            "	vec4 pos = posIndexToObjectSpace * vec4(posIndex, height, 1.0);\n"
+            "	vec2 uv = vec2(posIndex.x * baseUVScale, 1.0 - (posIndex.y * baseUVScale));\n";
+    }
+    else
+    {
+        outStream <<
+            "	vec4 pos = position;\n"
+            "	vec2 uv = uv0;\n";
+    }
+
+    outStream <<
+        "	vec4 worldPos = worldMatrix * pos;\n"
+        "	oPosObj = pos;\n";
+
+    if (tt != RENDER_COMPOSITE_MAP)
+    {
+        outStream <<
+            "	float toMorph = -min(0.0, sign(uv1.y - lodMorph.y));\n";
+        switch (terrain->getAlignment())
+        {
+        case Terrain::ALIGN_X_Y:
+            outStream << "	worldPos.z += uv1.x * toMorph * lodMorph.x;\n";
+            break;
+        case Terrain::ALIGN_X_Z:
+            outStream << "	worldPos.y += uv1.x * toMorph * lodMorph.x;\n";
+            break;
+        case Terrain::ALIGN_Y_Z:
+            outStream << "	worldPos.x += uv1.x * toMorph * lodMorph.x;\n";
+            break;
+        };
+    }
+
+    outStream << "	oUVMisc.xy = uv.xy;\n";
+
+    if (tt != LOW_LOD)
+    {
+        for (uint i = 0; i < numUVSets; ++i)
+        {
+            uint layer = i * 2;
+            uint uvMulIdx = layer / 4;
+            outStream <<
+                "	oUV" << i << ".xy = uv.xy * uvMul_" << uvMulIdx << "." << getChannel(layer) << ";\n";
+            outStream <<
+                "	oUV" << i << ".zw = uv.xy * uvMul_" << uvMulIdx << "." << getChannel(layer + 1) << ";\n";
+        }
+    }
+
+    outStream << "	gl_Position = viewProjMatrix * worldPos;\n";
+    outStream << "}\n";
+}
+
+//---------------------------------------------------------------------
+void TerrainPSSMMaterialGenerator::ShaderHelperGLSL::generateVpFooter(
+    const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, Ogre::StringStream& outStream)
+{
+    // generateVpHeader() already emits the full main() body (including
+    // gl_Position) for this simplified helper - nothing to add here.
+}
+
+//---------------------------------------------------------------------
+void TerrainPSSMMaterialGenerator::ShaderHelperGLSL::generateFpHeader(
+    const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, Ogre::StringStream& outStream)
+{
+    outStream << "#version 150\n\n";
+
+    outStream <<
+        "vec3 expand(vec3 v)\n"
+        "{\n"
+        "	return v * 2.0 - 1.0;\n"
+        "}\n\n";
+
+    outStream << "in vec4 oPosObj;\n";
+    outStream << "in vec4 oUVMisc;\n";
+
+    uint maxLayers = prof->getMaxLayers(terrain);
+    uint numBlendTextures = std::min(terrain->getBlendTextureCount(maxLayers), terrain->getBlendTextureCount());
+    uint numLayers = std::min(maxLayers, static_cast<uint>(terrain->getLayerCount()));
+    uint numUVSets = numLayers / 2;
+    if (numLayers % 2)
+        ++numUVSets;
+    if (tt != LOW_LOD)
+    {
+        for (uint i = 0; i < numUVSets; ++i)
+            outStream << "in vec4 oUV" << i << ";\n";
+    }
+
+    outStream <<
+        "uniform vec3 ambient;\n"
+        "uniform vec4 lightPosObjSpace;\n"
+        "uniform vec3 lightDiffuseColour;\n"
+        "uniform vec3 eyePosObjSpace;\n";
+
+    if (tt == LOW_LOD)
+    {
+        outStream << "uniform sampler2D compositeMap;\n";
+    }
+    else
+    {
+        outStream << "uniform sampler2D globalNormal;\n";
+
+        if (terrain->getGlobalColourMapEnabled() && prof->isGlobalColourMapEnabled())
+            outStream << "uniform sampler2D globalColourMap;\n";
+        if (prof->isLightmapEnabled())
+            outStream << "uniform sampler2D lightMap;\n";
+
+        for (uint i = 0; i < numBlendTextures; ++i)
+            outStream << "uniform sampler2D blendTex" << i << ";\n";
+
+        for (uint i = 0; i < numLayers; ++i)
+            outStream << "uniform sampler2D difftex" << i << ";\n";
+        // normtex# samplers deliberately omitted: this helper doesn't do
+        // per-layer normal/parallax mapping (see class comment).
+    }
+
+    outStream <<
+        "\nout vec4 fragColour;\n"
+        "\nvoid main()\n{\n"
+        "	vec2 uv = oUVMisc.xy;\n"
+        "	vec3 diffuse = vec3(0.0);\n";
+
+    if (tt == LOW_LOD)
+    {
+        // Composite map already carries baked lighting; used as-is (matches Cg).
+        outStream << "	diffuse = texture(compositeMap, uv).rgb;\n";
+    }
+    else
+    {
+        outStream << "	vec3 normal = expand(texture(globalNormal, uv).rgb);\n";
+
+        uint numBlendTextures = std::min(terrain->getBlendTextureCount(maxLayers), terrain->getBlendTextureCount());
+        for (uint i = 0; i < numBlendTextures; ++i)
+            outStream << "	vec4 blendTexVal" << i << " = texture(blendTex" << i << ", uv);\n";
+    }
+}
+
+//---------------------------------------------------------------------
+void TerrainPSSMMaterialGenerator::ShaderHelperGLSL::generateFpLayer(
+    const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, uint layer, Ogre::StringStream& outStream)
+{
+    if (tt == LOW_LOD)
+        return; // composite map already sampled in the header
+
+    // Layer UVs come from the vertex shader's oUV# outputs (see generateVpHeader),
+    // packed two layers per vec4 (xy for even layers, zw for odd).
+    uint uvIdx = layer / 2;
+    String uvChannels = (layer % 2) ? ".zw" : ".xy";
+
+    outStream << "	vec2 uv" << layer << " = oUV" << uvIdx << uvChannels << ";\n";
+    outStream << "	vec4 diffuseSpecTex" << layer << " = texture(difftex" << layer << ", uv" << layer << ");\n";
+
+    if (layer == 0)
+    {
+        outStream << "	diffuse = diffuseSpecTex0.rgb;\n";
+    }
+    else
+    {
+        uint blendIdx = (layer - 1) / 4;
+        String blendChannel = getChannel(layer - 1);
+        String blendWeightStr = String("blendTexVal") + StringConverter::toString(blendIdx) + "." + blendChannel;
+        outStream << "	diffuse = mix(diffuse, diffuseSpecTex" << layer << ".rgb, " << blendWeightStr << ");\n";
+    }
+}
+
+//---------------------------------------------------------------------
+void TerrainPSSMMaterialGenerator::ShaderHelperGLSL::generateFpFooter(
+    const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, Ogre::StringStream& outStream)
+{
+    if (tt == LOW_LOD)
+    {
+        outStream << "	fragColour = vec4(diffuse, 1.0);\n";
+    }
+    else
+    {
+        if (terrain->getGlobalColourMapEnabled() && prof->isGlobalColourMapEnabled())
+            outStream << "	diffuse *= texture(globalColourMap, uv).rgb;\n";
+
+        if (prof->isLightmapEnabled())
+            outStream << "	float shadow = texture(lightMap, uv).r;\n";
+        else
+            outStream << "	float shadow = 1.0;\n";
+
+        outStream <<
+            "	vec3 lightDir = normalize(lightPosObjSpace.xyz - (oPosObj.xyz * lightPosObjSpace.w));\n"
+            "	float NdotL = max(dot(normalize(normal), lightDir), 0.0);\n"
+            "	vec3 outputCol = ambient * diffuse + NdotL * lightDiffuseColour * diffuse * shadow;\n";
+
+        if (tt == RENDER_COMPOSITE_MAP)
+            outStream << "	fragColour = vec4(outputCol, shadow);\n";
+        else
+            outStream << "	fragColour = vec4(outputCol, 1.0);\n";
+    }
+    outStream << "}\n";
 }
 
 //---------------------------------------------------------------------

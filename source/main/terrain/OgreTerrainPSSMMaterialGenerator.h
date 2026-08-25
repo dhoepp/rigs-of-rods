@@ -219,23 +219,28 @@ public:
         };
 
         /// Utility class to help with generating shaders for GLSL.
+        /// Simplified relative to ShaderHelperCg: no shadow receiving, layer
+        /// normal/parallax mapping, specular mapping or fog - lighting is a
+        /// single ambient + N.L diffuse term against the terrain's global
+        /// normal map. LOD morphing and vertex compression are preserved
+        /// since those are needed for correct (not just nicer) rendering.
         class ShaderHelperGLSL : public ShaderHelper
         {
         protected:
             HighLevelGpuProgramPtr createVertexProgram(const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt);
             HighLevelGpuProgramPtr createFragmentProgram(const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt);
 
-            void generateVpHeader(const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, Ogre::StringStream& outStream) {}
+            void generateVpHeader(const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, Ogre::StringStream& outStream);
 
-            void generateFpHeader(const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, Ogre::StringStream& outStream) {}
+            void generateFpHeader(const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, Ogre::StringStream& outStream);
 
             void generateVpLayer(const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, uint layer, Ogre::StringStream& outStream) {}
 
-            void generateFpLayer(const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, uint layer, Ogre::StringStream& outStream) {}
+            void generateFpLayer(const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, uint layer, Ogre::StringStream& outStream);
 
-            void generateVpFooter(const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, Ogre::StringStream& outStream) {}
+            void generateVpFooter(const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, Ogre::StringStream& outStream);
 
-            void generateFpFooter(const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, Ogre::StringStream& outStream) {}
+            void generateFpFooter(const TerrainPSSMMaterialGenerator* prof, const Terrain* terrain, TechniqueType tt, Ogre::StringStream& outStream);
         };
 
         /// Utility class to help with generating shaders for GLSL ES.
