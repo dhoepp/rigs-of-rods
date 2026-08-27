@@ -105,6 +105,21 @@ void GfxScene::Init()
     else
     {
         Ogre::RTShader::ShaderGenerator::getSingleton().addSceneManager(m_scene_manager);
+
+        // RTSS only auto-generates a shader for a material when OGRE fails to find a
+        // technique for the *requested* scheme and falls back to asking its material
+        // listeners - which is how RTSS hooks in. A technique with zero shaders is
+        // still reported "supported" (fixed-function was legal on old rendersystems),
+        // so if the viewport keeps asking for the material's own "Default" scheme,
+        // that lookup trivially succeeds and RTSS is never consulted at all - the pass
+        // then reaches the GPU with no program bound and GL3+ renders it solid black.
+        // Pointing the viewport at RTSS's own scheme guarantees every material's first
+        // lookup misses and gets routed through shader generation instead.
+        Ogre::Viewport* viewport = App::GetAppContext()->GetViewport();
+        if (viewport)
+        {
+            viewport->setMaterialScheme(Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME);
+        }
     }
 #endif // OGRE_BUILD_COMPONENT_RTSHADERSYSTEM
 
