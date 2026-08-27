@@ -15,7 +15,13 @@ class RoR(ConanFile):
         self.folders.generators = os.path.join(self.folders.build, "generators")
 
     def requirements(self):
-        self.requires("angelscript/2.35.1")
+        if self.settings.os == "Macos":
+            # Upstream forces AS_MAX_PORTABILITY on every Apple arm64 target,
+            # which rejects almost all of RoR's native-calling-convention
+            # script API registrations. See cmake/conan-recipes/angelscript-macos.
+            self.requires("angelscript/2.35.1@rigsofrods/macos", force=True)
+        else:
+            self.requires("angelscript/2.35.1")
         self.requires("discord-rpc/3.4.0@anotherfoxguy/stable")
         self.requires("libcurl/8.2.1")
         self.requires("fmt/12.2.0")
