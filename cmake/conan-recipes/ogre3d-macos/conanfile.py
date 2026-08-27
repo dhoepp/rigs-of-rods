@@ -1,0 +1,207 @@
+from conan import ConanFile
+from conan.tools.files import (
+    get,
+    collect_libs,
+    rmdir,
+    replace_in_file,
+    apply_conandata_patches,
+    export_conandata_patches,
+)
+from conan.tools.cmake import CMakeToolchain, CMake, CMakeDeps, cmake_layout
+from conan.tools.system.package_manager import Apt
+import os
+
+
+class OGREConan(ConanFile):
+    name = "ogre3d"
+    license = "MIT"
+    url = "https://github.com/AnotherFoxGuy/conan-OGRE"
+    description = "scene-oriented, flexible 3D engine written in C++"
+    settings = "os", "compiler", "build_type", "arch"
+
+    options = {
+        "resourcemanager_strict": ["off", "pedantic", "strict"],
+        "nodeless_positioning": [True, False],
+        "codec_rsimage": [True, False],
+        "with_vulkan": [True, False],
+        "profiling": [True, False],
+        "profiling_remotery": [True, False],
+    }
+
+    default_options = {
+        "resourcemanager_strict": "off",
+        "nodeless_positioning": True,
+        "codec_rsimage": False,
+        "with_vulkan": False,
+        "profiling": False,
+        "profiling_remotery": False,
+    }
+
+    def export_sources(self):
+        export_conandata_patches(self)
+
+    def layout(self):
+        cmake_layout(self)
+
+    def requirements(self):
+        self.requires("zlib/[~1]")
+        self.requires("freetype/[~2]")
+        self.requires("freeimage/3.18.0@anotherfoxguy/stable")
+        if self.settings.os != "Macos":
+            # NVIDIA never shipped Cg Toolkit for Apple Silicon (or arm64 macOS
+            # at all) and the tech has been dead for years; the conan package
+            # only carries Linux .so binaries, which fail to link here. GL3Plus
+            # uses GLSL, not Cg, so this plugin isn't needed on macOS anyway.
+            self.requires("cg-toolkit/3.1@anotherfoxguy/stable")
+        self.requires("pugixml/[~1]")
+        self.requires("sdl/[~2]")
+        self.requires("imgui/[~1]@anotherfoxguy/stable")
+        if self.settings.os == "Windows":
+            self.requires("directx-sdk/9.0@anotherfoxguy/stable")
+        if self.options.with_vulkan:
+            self.requires("vulkan-sdk-bin/[~1.3]@anotherfoxguy/stable")
+
+    def system_requirements(self):
+        Apt(self).install(
+            [
+                "libx11-dev",
+                "libxaw7-dev",
+                "libxrandr-dev",
+                "libgles2-mesa-dev",
+                "libglu1-mesa-dev",
+                "libvulkan-dev",
+                "glslang-dev",
+            ],
+            check=True,
+        )
+
+    def source(self):
+        get(self, **self.conan_data["sources"][self.version], strip_root=True)
+
+    def generate(self):
+        tc = CMakeToolchain(self)
+        tc.variables["OGRE_BUILD_COMPONENT_BITES"] = "ON"
+        tc.variables["OGRE_BUILD_COMPONENT_CSHARP"] = "OFF"
+        tc.variables["OGRE_BUILD_COMPONENT_JAVA"] = "OFF"
+        tc.variables["OGRE_BUILD_COMPONENT_OVERLAY_IMGUI"] = "ON"
+        tc.variables["OGRE_BUILD_COMPONENT_PYTHON"] = "OFF"
+        tc.variables["OGRE_BUILD_COMPONENT_BULLET"] = "OFF"
+        tc.variables["OGRE_BUILD_DEPENDENCIES"] = "OFF"
+        tc.variables["OGRE_BUILD_PLUGIN_DOT_SCENE"] = "OFF"
+        tc.variables["OGRE_BUILD_PLUGIN_STBI"] = "ON"
+        tc.variables["OGRE_BUILD_PLUGIN_EXRCODEC"] = "OFF"
+        tc.variables["OGRE_BUILD_RENDERSYSTEM_D3D11"] = "ON"
+        tc.variables["OGRE_BUILD_RENDERSYSTEM_D3D9"] = "ON"
+        tc.variables["OGRE_BUILD_RENDERSYSTEM_GL3PLUS"] = "OFF"
+        tc.variables["OGRE_BUILD_SAMPLES"] = "OFF"
+        tc.variables["OGRE_COPY_DEPENDENCIES"] = "OFF"
+        tc.variables["OGRE_INSTALL_DEPENDENCIES"] = "OFF"
+        tc.variables["OGRE_INSTALL_SAMPLES"] = "OFF"
+        tc.variables["OGRE_BUILD_PLUGIN_RSIMAGE"] = self.options.codec_rsimage
+        tc.variables["OGRE_NODELESS_POSITIONING"] = self.options.nodeless_positioning
+        tc.variables["OGRE_BUILD_RENDERSYSTEM_VULKAN"] = self.options.with_vulkan
+        tc.variables["OGRE_PROFILING"] = self.options.profiling
+        tc.variables["OGRE_PROFILING_REMOTERY"] = self.options.profiling_remotery
+
+        if self.options.resourcemanager_strict == "off":
+            tc.variables["OGRE_RESOURCEMANAGER_STRICT"] = 0
+        elif self.options.resourcemanager_strict == "pedantic":
+            tc.variables["OGRE_RESOURCEMANAGER_STRICT"] = 1
+        else:
+            tc.variables["OGRE_RESOURCEMANAGER_STRICT"] = 2
+
+        if self.settings.os == "Windows":
+            tc.variables["CMAKE_CXX_FLAGS"] = "-D_OGRE_FILESYSTEM_ARCHIVE_UNICODE"
+
+        if self.settings.os == "Macos":
+            # Upstream recipe only enables the Windows-only D3D9/D3D11 rendersystems,
+            # leaving no usable rendersystem on macOS. GL3Plus is the known-working
+            # path for the SDL input port (see RigsOfRods/rigs-of-rods#2981/#2983).
+            tc.variables["OGRE_BUILD_RENDERSYSTEM_D3D11"] = "OFF"
+            tc.variables["OGRE_BUILD_RENDERSYSTEM_D3D9"] = "OFF"
+            tc.variables["OGRE_BUILD_RENDERSYSTEM_GL3PLUS"] = "ON"
+            tc.variables["OGRE_BUILD_PLUGIN_CG"] = "OFF"
+            # Framework bundling assumes the Xcode generator (it hardcodes the
+            # Xcode-only "$(CONFIGURATION)" build variable into a post-build copy
+            # step), which breaks the Ninja generator used everywhere else in this
+            # project's build. Plain dylibs work fine and match how every other
+            # platform is packaged here.
+            tc.variables["OGRE_BUILD_LIBS_AS_FRAMEWORKS"] = "OFF"
+        tc.generate()
+        deps = CMakeDeps(self)
+        deps.generate()
+
+    def _patch_sources(self):
+        apply_conandata_patches(self)
+        replace_in_file(
+            self,
+            os.path.join(self.source_folder, "CMake/Dependencies.cmake"),
+            "find_package(DirectX)",
+            "find_package(DirectX9)",
+        )
+        replace_in_file(
+            self,
+            os.path.join(self.source_folder, "PlugIns/FreeImageCodec/CMakeLists.txt"),
+            "${FreeImage_LIBRARIES}",
+            "freeimage::FreeImage",
+        )
+        replace_in_file(
+            self,
+            os.path.join(self.source_folder, "Components/Overlay/CMakeLists.txt"),
+            "${FREETYPE_LIBRARIES}",
+            "freetype",
+        )
+        replace_in_file(
+            self,
+            os.path.join(self.source_folder, "CMake/Packages/FindDirectX11.cmake"),
+            'find_path(DirectX11_INCLUDE_DIR NAMES d3d11.h HINTS "',
+            'find_path(DirectX11_INCLUDE_DIR NO_CMAKE_PATH NO_CMAKE_ENVIRONMENT_PATH NAMES d3d11.h HINTS "',
+        )
+        if self.settings.os == "Macos":
+            # CocoaWindow::create() defaults to a Legacy (2.1-ish) GL profile
+            # unless the caller passes a "contextProfile" misc param - which
+            # nothing in OgreBites' SDL integration ever does. Without this,
+            # GL3Plus silently gets a context that can't compile GLSL 150+,
+            # rejecting every shader RoR ships (see OgreOSXCocoaWindow.mm's
+            # "int contextProfile = GLNativeSupport::CONTEXT_COMPATIBILITY").
+            replace_in_file(
+                self,
+                os.path.join(self.source_folder, "Components/Bites/src/OgreApplicationContextSDL.cpp"),
+                'p.miscParams["externalWindowHandle"] = Ogre::StringConverter::toString(size_t(wmInfo.info.cocoa.window));',
+                'p.miscParams["externalWindowHandle"] = Ogre::StringConverter::toString(size_t(wmInfo.info.cocoa.window));\n'
+                '    p.miscParams["contextProfile"] = "1"; // GLNativeSupport::CONTEXT_CORE',
+            )
+
+    def build(self):
+        self._patch_sources()
+        cmake = CMake(self)
+        cmake.configure()
+        cmake.build()
+
+    def package(self):
+        cmake = CMake(self)
+        cmake.install()
+        rmdir(self, os.path.join(self.package_folder, "CMake"))
+        rmdir(self, os.path.join(self.package_folder, "Docs"))
+
+    def package_info(self):
+        self.cpp_info.set_property("cmake_module_file_name", "OGRE")
+        self.cpp_info.set_property("cmake_module_target_name", "OGRE::OGRE")
+        self.cpp_info.set_property("cmake_file_name", "OGRE")
+        self.cpp_info.set_property("cmake_target_name", "OGRE::OGRE")
+        self.cpp_info.includedirs = [
+            "include",
+            "include/OGRE",
+            "include/OGRE/Bites",
+            "include/OGRE/MeshLodGenerator",
+            "include/OGRE/Overlay",
+            "include/OGRE/Paging",
+            "include/OGRE/Plugins",
+            "include/OGRE/Property",
+            "include/OGRE/RenderSystems",
+            "include/OGRE/RTShaderSystem",
+            "include/OGRE/Terrain",
+            "include/OGRE/Threading",
+            "include/OGRE/Volume",
+        ]
+        self.cpp_info.libs = collect_libs(self)

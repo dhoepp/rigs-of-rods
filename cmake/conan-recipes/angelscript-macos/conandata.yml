@@ -1,0 +1,11 @@
+patches:
+  2.35.1:
+  - patch_description: Fix apple-clang compatibility of ASM arm
+    patch_file: patches/2.35.1-0001-fix-compatibility-apple-clang.patch
+    patch_source: https://github.com/codecat/angelscript-mirror/commit/7ec10a763d9c078b57c413b552a2d05c2638878f
+    patch_type: portability
+    sha256: 6cd39d941cc9e674f5ec2f94d2dc0d2eec04dfb348bbc8956eb2c6e6f5b2b895
+sources:
+  2.35.1:
+    sha256: 5c1096b6d6cf50c7e77ae93c736d35b69b07b1e5047161c7816bca25b413a18b
+    url: https://www.angelcode.com/angelscript/sdk/files/angelscript_2.35.1.zip

@@ -48,6 +48,7 @@ set(FETCHCONTENT_QUIET OFF)
 SET(BUILD_SHARED_LIBS ON)
 SET(CMAKE_USE_RELATIVE_PATHS OFF)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+set(CMAKE_CXX_STANDARD 17)
 
 # setup paths
 SET(CMAKE_PREFIX_PATH ${ROR_DEPENDENCY_DIR} ${CMAKE_PREFIX_PATH})
@@ -123,6 +124,18 @@ ELSEIF (UNIX)
     set(CMAKE_SHARED_LINKER_FLAGS_DEBUG "${CMAKE_SHARED_LINKER_FLAGS_DEBUG} -Og -ggdb")
     set(CMAKE_MODULE_LINKER_FLAGS_DEBUG "${CMAKE_MODULE_LINKER_FLAGS_DEBUG} -Og -ggdb")
 endif (WIN32)
+
+if (APPLE)
+    # Unlike Linux (which copies dependency .so files next to the installed
+    # binary, see tools/CI/copy_libs.cmake and RunRoR's LD_LIBRARY_PATH), this
+    # project has no such step for macOS yet. CMake's install() step strips
+    # build-time RPATHs by default, so without this the installed binary
+    # can't find any of its dylibs at all. This keeps the same (absolute,
+    # conan-cache) RPATHs that already work in the build tree - fine for
+    # local development, but not a portable release; see the macOS release
+    # automation tracking issue for bundling dylibs with @executable_path.
+    set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+endif ()
 
 include(DependenciesConfig)
 

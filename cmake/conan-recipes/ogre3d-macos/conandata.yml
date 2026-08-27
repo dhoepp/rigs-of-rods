@@ -1,0 +1,76 @@
+patches:
+  14.0.0:
+  - patch_file: patches/14.0.0/pugixml-fix.patch
+  - patch_file: patches/14.0.0/FindPkgMacros.cmake.patch
+  14.0.1:
+  - patch_file: patches/14.0.0/pugixml-fix.patch
+  - patch_file: patches/14.0.0/FindPkgMacros.cmake.patch
+  14.1.0:
+  - patch_file: patches/14.0.0/pugixml-fix.patch
+  - patch_file: patches/14.0.0/FindPkgMacros.cmake.patch
+  14.1.2:
+  - patch_file: patches/14.0.0/pugixml-fix.patch
+  - patch_file: patches/14.0.0/FindPkgMacros.cmake.patch
+  14.1.5:
+  - patch_file: patches/14.0.0/pugixml-fix.patch
+  - patch_file: patches/14.0.0/FindPkgMacros.cmake.patch
+  14.2.0:
+  - patch_file: patches/14.0.0/pugixml-fix.patch
+  - patch_file: patches/14.0.0/FindPkgMacros.cmake.patch
+  14.2.5:
+  - patch_file: patches/14.0.0/pugixml-fix.patch
+  - patch_file: patches/14.0.0/FindPkgMacros.cmake.patch
+  14.2.6:
+  - patch_file: patches/14.0.0/pugixml-fix.patch
+  - patch_file: patches/14.0.0/FindPkgMacros.cmake.patch
+  14.3.0:
+  - patch_file: patches/14.0.0/pugixml-fix.patch
+  - patch_file: patches/14.0.0/FindPkgMacros.cmake.patch
+  14.4.1:
+  - patch_file: patches/14.0.0/pugixml-fix.patch
+  - patch_file: patches/14.0.0/FindPkgMacros.cmake.patch
+  14.5.0:
+  - patch_file: patches/14.0.0/pugixml-fix.patch
+  - patch_file: patches/14.0.0/FindPkgMacros.cmake.patch
+  14.5.2:
+  - patch_file: patches/14.0.0/pugixml-fix.patch
+  - patch_file: patches/14.0.0/FindPkgMacros.cmake.patch
+  - patch_file: patches/14.0.0/use-external-imgui.patch
+  - patch_file: patches/14.0.0/dl-remotery.patch
+sources:
+  14.0.0:
+    sha256: 8aa99716252d6a161f280bf2c460a7aa290e7c138b80be51abb85132ef14f5eb
+    url: https://github.com/OGRECave/ogre/archive/refs/tags/v14.0.0.tar.gz
+  14.0.1:
+    sha256: 5a25357a8d8423f9fd8a06e0f46abeba932e6093f402d08cc5d3249c1ce40109
+    url: https://github.com/OGRECave/ogre/archive/refs/tags/v14.0.1.tar.gz
+  14.1.0:
+    sha256: b5ff3d7def376a42cbfa35cbf0c85464f69fb2815a5fe9c85e4a261358dbcc06
+    url: https://github.com/OGRECave/ogre/archive/refs/tags/v14.1.0.tar.gz
+  14.1.2:
+    sha256: 7269d659fa74b61b5df48aa81aa9a517227cb7da9f316f04cb9093f963e6911c
+    url: https://github.com/OGRECave/ogre/archive/refs/tags/v14.1.2.tar.gz
+  14.2.0:
+    sha256: d9de893f80c0a91ca5372add416a24851a84825fb5631a3d54c9ba4413503639
+    url: https://github.com/OGRECave/ogre/archive/refs/tags/v14.2.0.tar.gz
+  14.2.5:
+    sha256: 4e96732eef15f6143f36ae6cb31b7211057146e12d65613b56012afb2b3b2563
+    url: https://github.com/OGRECave/ogre/archive/refs/tags/v14.2.5.tar.gz
+  14.2.6:
+    sha256: 32437f6a90414332afaf6ac7e45633c035d07e1760f81e6419e2cb1bb79b4c12
+    url: https://github.com/OGRECave/ogre/archive/refs/tags/v14.2.6.tar.gz
+  14.3.0:
+    sha256: 40c20797f4c21bae0d80df7ffd6fe92af26c0cdd666c2db4f005da02dfcc4d5b
+    url: https://github.com/OGRECave/ogre/archive/refs/tags/v14.3.0.tar.gz
+  14.3.4:
+    sha256: 0c74e6ca7bb920ff59c5da8a359e6d96215c7804261301feec4f2e54f206b27d
+    url: https://github.com/OGRECave/ogre/archive/refs/tags/v14.3.4.tar.gz
+  14.4.1:
+    sha256: 1c1d5d48b26acf8dd3f32fcb4cafd1216f9fe3a2ceec260ec086926651ad74de
+    url: https://github.com/OGRECave/ogre/archive/refs/tags/v14.4.1.tar.gz
+  14.5.0:
+    sha256: ed8455e766c039ff3f2815ebcb1a976a49789741b4e4f49b3364b5f35d0b717a
+    url: https://github.com/OGRECave/ogre/archive/refs/tags/v14.5.0.tar.gz
+  14.5.2:
+    sha256: 1949fe62f3e4b8043e82e4dc94f9b0ab412a5bffc9e10d3b1dddc80fe54fe1e3
+    url: https://github.com/OGRECave/ogre/archive/refs/tags/v14.5.2.tar.gz

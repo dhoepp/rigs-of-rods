@@ -201,9 +201,8 @@ void MainSelector::Draw()
     {
         try
         {
-            App::GetContentManager()->AddResourcePack(ContentManager::ResourcePack::FAMICONS);
-            m_settings_icon = Ogre::TextureManager::getSingleton().load(
-                "cog.png", ContentManager::ResourcePack::FAMICONS.resource_group_name);
+            // The 'famicons' pack is already loaded into RGN_UI_ICONS at startup, see main.cpp.
+            m_settings_icon = Ogre::TextureManager::getSingleton().load("cog.png", RGN_UI_ICONS);
         }
         catch (...) {} // Logged by OGRE
     }

@@ -25,11 +25,9 @@
 #include "Application.h"
 #include "RefCountingObject.h"
 
-#ifdef __APPLE__
-#   include <OpenAL/al.h>
-#else
-#   include <AL/al.h>
-#endif // __APPLE__
+// This project links openal-soft via conan on every platform including macOS,
+// which ships the standard <AL/...> layout everywhere (see SoundManager.h).
+#include <AL/al.h>
 
 namespace RoR {
 

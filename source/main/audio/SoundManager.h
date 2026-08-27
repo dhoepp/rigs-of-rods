@@ -30,20 +30,16 @@
 #include "Sound.h"
 #include "SoundScriptManager.h"
 
-#include <OgreVector3.h>
+#include <Ogre.h>
 #include <OgreString.h>
 
-#ifdef __APPLE__
-  #include <OpenAL/al.h>
-  #include <OpenAL/alc.h>
-  #include <OpenAL/alext.h>
-  #include <OpenAL/efx-presets.h>
-#else
-  #include <AL/al.h>
-  #include <AL/alc.h>
-  #include <AL/alext.h>
-  #include <AL/efx-presets.h>
-#endif // __APPLE__
+// Apple's own (deprecated) OpenAL.framework used <OpenAL/...> headers, but this
+// project links openal-soft via conan on every platform including macOS, which
+// ships the standard <AL/...> layout everywhere.
+#include <AL/al.h>
+#include <AL/alc.h>
+#include <AL/alext.h>
+#include <AL/efx-presets.h>
 
 namespace RoR {
 

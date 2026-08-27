@@ -37,6 +37,11 @@
     #include <unistd.h> // readlink()
 #endif
 
+#ifdef __APPLE__
+    #include <mach-o/dyld.h> // _NSGetExecutablePath()
+    #include <climits> // PATH_MAX
+#endif
+
 #include <OgrePlatform.h>
 #include <OgreFileSystem.h>
 #include <string>
@@ -184,6 +189,17 @@ std::string GetUserHomeDirectory()
 
 std::string GetExecutablePath()
 {
+#ifdef __APPLE__
+    // macOS has no /proc filesystem; this is the standard Darwin equivalent.
+    char buf[PATH_MAX];
+    uint32_t size = sizeof(buf);
+    if (_NSGetExecutablePath(buf, &size) != 0)
+    {
+        RoR::LogFormat("[RoR] Internal error: GetExecutablePath() failed; _NSGetExecutablePath() needs a buffer of %u bytes", size);
+        return std::string();
+    }
+    return std::string(buf);
+#else
     const int BUF_SIZE = 500;
     std::string buf_str(BUF_SIZE, 0);
     // Linux or POSIX assumed; http://stackoverflow.com/a/625523
@@ -194,11 +210,16 @@ std::string GetExecutablePath()
     }
 
     return std::move(buf_str);
+#endif
 }
 
 void OpenUrlInDefaultBrowser(std::string const& url)
 {
+#ifdef __APPLE__
+    std::string buf = "open " + url;
+#else
     std::string buf = "xdg-open " + url;
+#endif
     ::system(buf.c_str());
 }
 
